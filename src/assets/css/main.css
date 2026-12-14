@@ -1,0 +1,550 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+@theme static {
+  /* Brand hue, for tints and identity only. It never fills a button. */
+  --color-campus-50: #f7fce8;
+  --color-campus-100: #ecf9c4;
+  --color-campus-200: #dcf391;
+  --color-campus-300: #c6ea56;
+  --color-campus-400: #b3dc27;
+  --color-campus-500: #9cc016;
+  --color-campus-600: #7a9a10;
+  --color-campus-700: #5c7411;
+  --color-campus-800: #495c15;
+  --color-campus-900: #3d4e16;
+  --color-campus-950: #1f2b07;
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Inter Tight Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, monospace;
+
+  /* The curves, defined once so `ease-out` and var(--ease-out) agree. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/*
+  Tactile role tokens. Components are written against roles, never against a
+  hex. The neutral is a slight sage green-tinted grey so it belongs to this
+  brand without putting colour into structure.
+*/
+:root {
+  color-scheme: light;
+
+  --ui-radius: 0.375rem;
+  --ui-container: 78rem;
+
+  /* Neutral, 12 steps. 1-2 grounds, 3-5 fills, 6-8 lines, 9-10 faint text, 11 secondary, 12 strong. */
+  --root-ink-1: #fcfcfb;
+  --root-ink-2: #f6f7f4;
+  --root-ink-3: #eef0ea;
+  --root-ink-4: #e6e9e1;
+  --root-ink-5: #dde1d7;
+  --root-ink-6: #d1d6ca;
+  --root-ink-7: #c1c7b8;
+  --root-ink-8: #a9b09f;
+  --root-ink-9: #7c8273;
+  --root-ink-10: #6c7264;
+  --root-ink-11: #52584a;
+  --root-ink-12: #1e2219;
+  /* Tailwind composes ring and inset shadows into box-shadow; seed its slots so a
+     surface remap can never leave one dead and cancel the real drop. */
+  --ink-a3: color-mix(in oklab, var(--root-ink-12) 5%, transparent);
+  --ink-a4: color-mix(in oklab, var(--root-ink-12) 9%, transparent);
+
+  /* Working steps: components use these. Surfaces remap 1-7. */
+  --ink-1: var(--root-ink-1);
+  --ink-2: var(--root-ink-2);
+  --ink-3: var(--root-ink-3);
+  --ink-4: var(--root-ink-4);
+  --ink-5: var(--root-ink-5);
+  --ink-6: var(--root-ink-6);
+  --ink-7: var(--root-ink-7);
+  --ink-8: var(--root-ink-8);
+  --ink-9: var(--root-ink-9);
+  --ink-10: var(--root-ink-10);
+  --ink-11: var(--root-ink-11);
+  --ink-12: var(--root-ink-12);
+
+  /* Surfaces */
+  --surface-top: #ffffff;
+  --canvas: var(--root-ink-2);
+  --panel-surface: var(--surface-top);
+  --canvas-sunk: var(--ink-3);
+  --rail: #10150c;
+  --rail-ink: #e7efd8;
+  --rail-dim: #9aa88a;
+  --panel: #f4f8e9;
+  --panel-deep: #e9f0d7;
+  --panel-ink: #232b14;
+  --panel-soft: #58603f;
+  --panel-line: #d6ddbe;
+  --rule: var(--ink-6);
+  --ink: var(--root-ink-12);
+  --ink-soft: var(--root-ink-11);
+  --ink-faint: var(--root-ink-10);
+
+  /* Status. Colour carries meaning only. */
+  --signal: #b42318;
+  --signal-wash: #fdeceb;
+  /* Amber is a status only: pending work, an unconfirmed proposal, a due date.
+     It is never a fill for a control. Deep enough to clear 4.5:1 on its wash. */
+  --warn: #b45309;
+  --warn-ink: #8a4108;
+  --warn-wash: #fdf2e2;
+
+  /* Brand hue as tint and identity; never as a button fill. */
+  --accent: #4f6b12;
+  --accent-deep: #3f560e;
+  --accent-ink: #465f10;
+  --accent-wash: #eef4da;
+  --on-accent: #ffffff;
+
+  /*
+    The one primary. A deep, slightly green near-black: the next step on any
+    surface of a light page, and one of the few things allowed to be darkest.
+  */
+  --primary-bg: #1b2115;
+  --primary-fg: #fbfcf8;
+  --primary-hover: color-mix(in oklab, var(--primary-bg) 90%, var(--primary-fg));
+
+  --line: var(--ink-6);
+  --hairline: 0.5px;
+  --focus-ring: var(--ink-10);
+
+  /*
+    Nuxt UI renders popups (select lists, menus, tooltips) with semantic
+    utilities like `bg-default` and `text-muted`. Those read `--ui-*`, which is
+    otherwise unset here, so every popup was drawn with no fill. Map them onto
+    the same role tokens the rest of the app uses; surfaces remap 1-7 locally,
+    so a popup inside a card still sits on the card's surface.
+  */
+  --ui-bg: var(--surface-top);
+  --ui-bg-muted: var(--ink-2);
+  --ui-bg-elevated: var(--ink-3);
+  --ui-bg-accented: var(--ink-4);
+  --ui-bg-inverted: var(--primary-bg);
+  --ui-text: var(--ink-11);
+  --ui-text-muted: var(--ink-11);
+  --ui-text-dimmed: var(--ink-10);
+  --ui-text-toned: var(--ink-11);
+  --ui-text-highlighted: var(--ink-12);
+  --ui-text-inverted: var(--primary-fg);
+  --ui-border: var(--line);
+  --ui-border-muted: var(--ink-5);
+  --ui-border-accented: var(--ink-7);
+
+  /* Shadows: crisp. A ring, a 1px drop, and at most one short extra drop. */
+  --shadow-ink: 27 32 23;
+  --shadow-button: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 0 0 1px rgb(var(--shadow-ink) / 0.08);
+  --shadow-primary: 0 0 0 1px var(--surface-top), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.16);
+  --shadow-toggle: var(--shadow-button);
+  --shadow-card: 0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 3px 4px -2px rgb(var(--shadow-ink) / 0.08);
+  --shadow-table: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12);
+  --shadow-panel:
+    0 0 0 0.5px var(--ink-a4), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.015),
+    0 3px 4px -2px rgb(var(--shadow-ink) / 0.025);
+  --shadow-menu:
+    0 0 0 1px rgb(var(--shadow-ink) / 0.08), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
+    0 4px 8px -4px rgb(var(--shadow-ink) / 0.16);
+  --shadow-modal:
+    0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.14),
+    0 6px 8px -4px rgb(var(--shadow-ink) / 0.14);
+  --shadow-badge:
+    0 1px 2px 0 color-mix(in srgb, currentColor 16%, transparent),
+    0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+  --backdrop: rgb(0 0 0 / 0.3);
+
+  /* Shape */
+  --radius-control: 6px;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-container: 8px;
+  --radius-feature: 12px;
+  --radius-sheet: 14px;
+  --radius-card: var(--radius-container);
+
+  /* Sizes */
+  --control-h: 36px;
+  --control-h-compact: 32px;
+  --control-h-pill: 28px;
+  --control-h-inline: 24px;
+  --control-h-icon: 22px;
+  --badge-h: 20px;
+  --key-chip: 18px;
+  --row-h: 38px;
+
+  /* Type: absolute line heights so children inherit a px value */
+  --text-meta: 13px;
+  --leading-meta: 17px;
+  --text-body: 14px;
+  --leading-body: 21px;
+  --text-title: 17px;
+  --leading-title: 25px;
+  --text-section: 21px;
+  --leading-section: 29px;
+  --text-figure: 25px;
+  --leading-figure: 33px;
+  --text-display: 33px;
+  --leading-display: 41px;
+  --font-weight-ui: 500;
+  --tracking-label: -0.01em;
+  --tracking-display: -0.02em;
+
+  /* Motion */
+  --dur-hover: 150ms;
+  --dur-swap: 200ms;
+  --dur-modal: 240ms;
+  --dur-move: 300ms;
+
+  /* Quiet legacy aliases kept so untouched modules keep a sane ground. */
+  --glow-a: transparent;
+  --glow-b: transparent;
+  --glow-c: transparent;
+  --ring-arc: transparent;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --ui-primary: #c6df7a;
+
+  --root-ink-1: #111310;
+  --root-ink-2: #191b17;
+  --root-ink-3: #22251f;
+  --root-ink-4: #2b2f27;
+  --root-ink-5: #33382f;
+  --root-ink-6: #3d4338;
+  --root-ink-7: #4b5244;
+  --root-ink-8: #646b5b;
+  --root-ink-9: #717967;
+  --root-ink-10: #8e9683;
+  --root-ink-11: #b6bdab;
+  --root-ink-12: #edf0e7;
+  --ink-a3: color-mix(in oklab, var(--root-ink-12) 6%, transparent);
+  --ink-a4: color-mix(in oklab, var(--root-ink-12) 10%, transparent);
+
+  --surface-top: var(--root-ink-2);
+  --canvas: #0a0c09;
+  --panel-surface: var(--root-ink-1);
+  --canvas-sunk: var(--ink-3);
+  --rail: #060705;
+  --rail-ink: #e3e9d8;
+  --rail-dim: #94a084;
+  --panel: #1c2116;
+  --panel-deep: #15190f;
+  --panel-ink: #edf2e2;
+  --panel-soft: #a9b394;
+  --panel-line: #343b28;
+  --rule: var(--ink-6);
+  --ink: var(--root-ink-12);
+  --ink-soft: var(--root-ink-11);
+  --ink-faint: var(--root-ink-10);
+
+  --signal: #f08379;
+  --signal-wash: #2b1916;
+  --warn: #f0b45f;
+  --warn-ink: #f6c987;
+  --warn-wash: #2a1f10;
+
+  --accent: #b9e05e;
+  --accent-deep: #cbea7f;
+  --accent-ink: #c6df7a;
+  --accent-wash: #1d260f;
+  --on-accent: #10140a;
+
+  --primary-bg: var(--root-ink-12);
+  --primary-fg: var(--root-ink-1);
+  --primary-hover: color-mix(in oklab, var(--primary-bg) 90%, var(--primary-fg));
+
+  --line: var(--ink-5);
+  --focus-ring: var(--ink-10);
+
+  --shadow-button: 0 0 0 0.5px var(--ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-primary: 0 0 0 0.5px var(--primary-bg), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-toggle: var(--shadow-button);
+  --shadow-card:
+    0 0 0 0.5px var(--ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
+  --shadow-table: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-panel:
+    0 0 0 0.5px var(--ink-a3), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
+  --shadow-menu:
+    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 4px 8px -4px rgb(0 0 0 / 0.5);
+  --shadow-modal:
+    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 6px 8px -4px rgb(0 0 0 / 0.5);
+  --shadow-badge:
+    0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --backdrop: rgb(0 0 0 / 0.9);
+}
+
+/* Phone and touch: values only, never structure. */
+@media screen and (width < 48rem) {
+  :root {
+    --control-h: 44px;
+    --row-h: 44px;
+    /* Two steps under the original phone scale, which read too large. */
+    --text-body: 14px;
+    --leading-body: 21px;
+    --text-meta: 14px;
+    --leading-meta: 19px;
+    --text-title: 15px;
+    --leading-title: 22px;
+    --text-section: 19px;
+    --leading-section: 26px;
+    --text-figure: 21px;
+    --leading-figure: 28px;
+    --text-display: 27px;
+    --leading-display: 34px;
+  }
+}
+@media (pointer: coarse) {
+  :root {
+    --text-field: 17px;
+  }
+}
+/* Phones: one step down too, but never under 16px, or iOS zooms on focus. */
+@media (pointer: coarse) and (width < 48rem) {
+  :root {
+    --text-field: 16px;
+  }
+  /* Unlayered on purpose: it must win over the size utilities on any field. */
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  textarea,
+  select,
+  [contenteditable='true'] {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
+/* Surface classes: remap steps 1-7 and redeclare the tactile tokens.
+   The tcard class is the raised card or panel of this product. */
+.surface-raised,
+.tcard,
+.surface-panel,
+.surface-overlay {
+  --line: var(--ink-6);
+  --shadow-primary: 0 0 0 1px var(--surface-top);
+}
+.surface-panel {
+  --ink-1: var(--surface-top);
+}
+.tcard {
+  --ink-1: var(--root-ink-1);
+  --ink-2: var(--root-ink-2);
+  --ink-3: var(--root-ink-3);
+}
+.surface-overlay {
+  --ink-1: var(--surface-top);
+  --ink-2: var(--surface-top);
+}
+
+/*
+  Nuxt UI re-declares its semantic tokens inside `.dark`, which outranks the
+  `:root` mapping above. Restate it here so a popup opened in dark mode keeps
+  the app's ink and surfaces instead of shipping neutral grey and pure white.
+*/
+.dark {
+  --ui-bg: var(--surface-top);
+  --ui-bg-muted: var(--ink-2);
+  --ui-bg-elevated: var(--ink-3);
+  --ui-bg-accented: var(--ink-4);
+  --ui-bg-inverted: var(--primary-bg);
+  --ui-text: var(--ink-11);
+  --ui-text-dimmed: var(--ink-10);
+  --ui-text-muted: var(--ink-11);
+  --ui-text-toned: var(--ink-11);
+  --ui-text-highlighted: var(--ink-12);
+  --ui-text-inverted: var(--primary-fg);
+  --ui-border: var(--line);
+  --ui-border-muted: var(--ink-5);
+  --ui-border-accented: var(--ink-7);
+}
+.dark .tcard {
+  --shadow-button: 0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-toggle: var(--shadow-button);
+}
+.dark :is(.surface-overlay) {
+  --shadow-button: 0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-toggle: var(--shadow-button);
+}
+.dark .surface-panel {
+  --shadow-button: 0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-toggle: var(--shadow-button);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background-color: var(--canvas);
+    font-size-adjust: 0.546;
+  }
+
+  /* The ground is the window; the panel is the white page floating on it. */
+  body {
+    position: relative;
+    min-height: 100dvh;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight-ui);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    font-feature-settings: 'cv11' 1;
+    background-color: var(--canvas);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-ui);
+    letter-spacing: var(--tracking-label);
+  }
+
+  /* One weight: semibold is drawn at the same weight as body. */
+  strong,
+  b {
+    font-weight: var(--font-weight-ui);
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: var(--accent-wash);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  input[type='email'],
+  input[type='password'],
+  input[type='text'],
+  input[type='number'],
+  input[type='url'],
+  input[type='search'],
+  textarea {
+    caret-color: var(--accent-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ink-6);
+    border: 3px solid var(--canvas);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-8);
+  }
+}
+
+/* Tactile shadows take the whole box-shadow. Tailwind composes five shadow
+   layers; an element can only carry one shadow, so the tone owns the property. */
+.tone {
+  --tw-inset-shadow: 0 0 #0000;
+  --tw-inset-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A 44pt hit area round a small control, its look unchanged. */
+@utility touch-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+
+/*
+  Loading state. A skeleton is the page's own shapes made quiet, never a
+  spinner over blank space. The sweep is a slow, low-contrast breath rather
+  than animate-pulse on every element, so a list of six rows pulses as one
+  surface instead of six competing flashes.
+*/
+@utility sk {
+  background-color: var(--ink-3);
+  border-radius: var(--radius-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sk {
+    background-image: linear-gradient(
+      90deg,
+      transparent 30%,
+      color-mix(in oklab, var(--ink-6) 55%, transparent) 50%,
+      transparent 70%
+    );
+    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    animation: sk-sweep 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes sk-sweep {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+/* Reveal on route mount only. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.reveal {
+  animation: reveal var(--dur-move) var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

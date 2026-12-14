@@ -1,0 +1,20 @@
+# Secrets: Vite loads .env.local at build time, so it must never enter the image.
+.env
+.env.*
+!.env.example
+
+node_modules
+dist
+coverage
+.git
+.claude
+.agents
+agent
+.impeccable
+.md
+.vscode
+scripts
+*.tmp.mjs
+*.log
+Dockerfile
+.dockerignore
