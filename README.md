@@ -1,54 +1,133 @@
-# frontend-v3
+# StudentHub Frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+The web app for **StudentHub**, a campus community where students share study
+material, ask and answer questions, book senior mentors, work in groups and plan
+their week. It installs to the home screen as a PWA and works in light and dark themes.
 
-## Recommended IDE Setup
+Part of StudentHub, which is four repositories:
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+| Repository | Role |
+| --- | --- |
+| **`studenthub-frontend`** (this one) | Vue 3 PWA |
+| [`studenthub-backend`](https://github.com/mhdhaikalll/studenthub-backend) | NestJS API |
+| `studenthub-chatbot` | FastAPI assistant and digest companion |
+| `studenthub-infrastructure` | Docker Compose, nginx, backups, monitoring |
 
-## Recommended Browser Setup
+---
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+## Features
 
-## Type Support for `.vue` Imports in TS
+| Area | Pages |
+| --- | --- |
+| **Public** | Landing page; read-only discussions, library and mentors before signing in |
+| **Account** | Register, verify email, sign in, forgot / reset password, privacy and terms dialogs |
+| **Home** | Daily brief, open tasks, mentoring and points, "Picked for you" ranked by your interests, the next seven days |
+| **Discussions** | List, search, ask, edit, thread with replies and votes |
+| **Library** | Browse, search and filter resources, upload (with duplicate warnings), preview, save, download with points |
+| **Mentors and mentoring** | Find mentors, profiles and availability, requests, mentoring spaces with goals, sessions, summaries and reviews, badges |
+| **Groups** | Create and join workspaces; overview, members, activity, settings |
+| **Planner** | Task list, calendar, task detail |
+| **Notifications** | Bell popup, full list, real-time updates and web push |
+| **Assistant** | Chat panel that streams answers from the chatbot service, with citations and approve-before-write actions |
+| **Profile, settings, reports** | Own and public profiles, interests, theme and push settings, reports you filed |
+| **Admin** | Overview, System (health, host, containers, traffic, backups, build, migrations), users, discussions, mentors, workspaces, reports |
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+---
 
-## Customize configuration
+## Tech stack
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+| | |
+| --- | --- |
+| Framework | Vue 3 (`<script setup>`), TypeScript, Vue Router, Pinia |
+| UI | Nuxt UI 4, Tailwind CSS 4, Lucide icons, Inter / Inter Tight |
+| Build | Vite, `vite-plugin-pwa` (service worker + `public/push-handler.js` for web push) |
+| Realtime | Socket.IO client (`/notifications`, `/workspace` namespaces) |
+| Quality | Vitest, vue-tsc, oxlint, ESLint, Prettier |
+| Package manager | **bun** (`bun.lock` is the lockfile the Docker build uses) |
 
-## Project Setup
+---
 
-```sh
+## Project layout
+
+```
+src/
+├── pages/         one folder per area (home, discussions, resources, mentoring, admin, …)
+├── components/    components grouped the same way, plus common/ and admin/
+├── layouts/       LandingLayout, AuthLayout, AppShell (student), AdminLayout
+├── stores/        Pinia: auth, me, chat, companion, notifications, push, socket, …
+├── composables/   useTheme, useCampusClock, useVisiblePoll, useResourceDownload, …
+├── lib/           API clients, formatting helpers and their unit tests
+├── router/        routes and guards (public, signed-in, admin)
+└── assets/css/    design tokens and global styles
+public/            icons, logos, push-handler.js
+docker/nginx.conf  SPA fallback and caching for the production image
+```
+
+---
+
+## Setup
+
+**Needs:** Node.js 22 and bun 1.2. The backend (`:3000`) and, for the assistant,
+the chatbot (`:4000`) must be running.
+
+```bash
 bun install
+cp .env.example .env.local      # then adjust if your services use other ports
+bun run dev                      # http://localhost:5173
 ```
 
-### Compile and Hot-Reload for Development
+| Variable | Purpose | Local | In Docker |
+| --- | --- | --- | --- |
+| `VITE_API_URL` | Backend REST API | `http://localhost:3000` | `/api` |
+| `VITE_SOCKET_URL` | Socket.IO origin | `http://localhost:3000` | `/` |
+| `VITE_CHAT_URL` | Assistant service | `http://localhost:4000` | `/assistant` |
+| `VITE_VAPID_PUBLIC_KEY` | Web push public key; must equal the backend's `VAPID_PUBLIC_KEY` | empty disables push | set at build time |
 
-```sh
-bun dev
+These are **baked in at build time**. Changing them on a server does nothing
+until the image is rebuilt.
+
+The backend's and chatbot's `CORS_ORIGIN` must include `http://localhost:5173`
+for local development. In Docker everything is one origin behind nginx, so CORS
+isn't involved.
+
+---
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | Dev server with hot reload (Vue DevTools enabled) |
+| `bun run build` | Type-check and production build into `dist/` |
+| `bun run preview` | Serve `dist/` locally |
+| `bun run test:unit` | Vitest (watch mode; `npx vitest run` for one pass) |
+| `bun run type-check` | `vue-tsc --build` |
+| `bun run lint` | oxlint, then ESLint (both with `--fix`) |
+| `bun run format` | Prettier on `src/` |
+
+`components.d.ts` and `auto-imports.d.ts` are generated by Vite and not
+committed. Run `bun run dev` or `bun run build-only` once before `type-check`
+on a fresh clone.
+
+---
+
+## Docker
+
+```bash
+docker build -t studenthub-frontend:local \
+  --build-arg VITE_VAPID_PUBLIC_KEY=<backend public key> .
 ```
 
-### Type-Check, Compile and Minify for Production
+A two-stage build: bun installs and Vite builds on Node 22, then the static files
+are served by **non-root nginx on port 8080** (`docker/nginx.conf`). In the full
+stack, `studenthub-infrastructure` builds this image and puts it behind the
+public proxy.
 
-```sh
-bun run build
-```
+---
 
-### Run Unit Tests with [Vitest](https://vitest.dev/)
+## Design
 
-```sh
-bun test:unit
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-bun lint
-```
+The UI follows a tactile, quiet style: a soft ground, white raised surfaces with
+a fine ring and a crisp drop, one black primary action per surface, hierarchy by
+size and contrast rather than bold or colour, and motion only when it has a
+purpose. Every screen is designed for both themes and for phones (44 pt targets,
+bottom sheets instead of dialogs).
