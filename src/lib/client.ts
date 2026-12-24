@@ -98,7 +98,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   /** `DELETE /push/subscribe` carries a JSON body; most callers send none. */
-  del: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
+  del: <T>(path: string, body?: unknown, query?: Query) => request<T>('DELETE', path, body, query),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
   download: (path: string) => request<Blob>('GET', path),
   /** Raw response, for callers that need `Content-Disposition` beside the bytes. */

@@ -20,8 +20,8 @@ import { ApiError } from '@/lib/http'
  * 13-admin.md §Page 2 — every account. The row opens one edit drawer: the two
  * fields the API actually accepts (role, verification) plus the record read-only.
  * Creating an account goes through the public registration route because there
- * is no admin create endpoint. Deletion has no endpoint at all and is stated as
- * such rather than offered as a button that cannot work.
+ * is no admin create endpoint. Deletion (soft or permanent) lives in the same
+ * drawer, behind a confirmation that states what is lost.
  */
 const PAGE = 20
 
@@ -133,6 +133,14 @@ function onSaved(next: AdminUser) {
   if (index >= 0) items.value[index] = next
 }
 
+/** Deleted accounts leave the list either way (soft-deleted rows are filtered server-side). */
+function onDeleted(userId: string) {
+  items.value = items.value.filter((item) => item.id !== userId)
+  // Reload so the count, paging and the next row up are right; step back if this page emptied.
+  if (!items.value.length && filters.page > 1) filters.page -= 1
+  void load()
+}
+
 function onCreated() {
   // Newest-first: a new account belongs at the top of the list, so reload page 1.
   if (filters.page === 1 && !hasFilters.value) void load()
@@ -162,7 +170,7 @@ onMounted(load)
   <div class="w-full">
     <AdminHeader
       title="Users"
-      summary="Every account on the campus. Create an account, open one to change its access, or narrow the list."
+      summary="Every account on the campus. Create an account, open one to change its access or delete it, or narrow the list."
     >
       <template #actions>
         <AdminStatusChip
@@ -349,13 +357,13 @@ onMounted(load)
 
         <p class="flex items-start gap-2 text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-10)]">
           <UIcon name="i-lucide-shield" class="mt-px size-3.5 shrink-0" />
-          Passwords and tokens never leave the server. Accounts cannot be deleted: the API exposes no delete route, and
-          history that points at an account must keep resolving, so an account is unverifiable rather than erased.
+          Passwords and tokens never leave the server. Deleting an account anonymises it and keeps its posts under
+          “Deleted user”; permanent deletion also removes everything it owns. Admins must be demoted before deletion.
         </p>
       </template>
     </div>
 
-    <AdminEditUserDrawer v-model:open="editOpen" :user="editTarget" @saved="onSaved" />
+    <AdminEditUserDrawer v-model:open="editOpen" :user="editTarget" @saved="onSaved" @deleted="onDeleted" />
     <AdminCreateUserDrawer v-model:open="createOpen" @created="onCreated" />
   </div>
 </template>

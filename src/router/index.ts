@@ -345,6 +345,12 @@ const router = createRouter({
           meta: { layout: 'admin', admin: true, title: 'Discussions' },
         },
         {
+          path: 'resources',
+          name: 'admin-resources',
+          component: () => import('@/pages/admin/AdminResourcesPage.vue'),
+          meta: { layout: 'admin', admin: true, title: 'Resources' },
+        },
+        {
           path: 'mentors',
           name: 'admin-mentors',
           component: () => import('@/pages/admin/AdminMentorsPage.vue'),

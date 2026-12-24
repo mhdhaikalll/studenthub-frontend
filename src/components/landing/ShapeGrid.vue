@@ -51,7 +51,6 @@ const smoothstep = (edge0: number, edge1: number, value: number) => {
   const t = clamp((value - edge0) / (edge1 - edge0), 0, 1)
   return t * t * (3 - 2 * t)
 }
-const smootherstep = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 const keyOf = (i: number, j: number) => (i + OFFSET) * 65536 + (j + OFFSET)
 
 interface Layout {

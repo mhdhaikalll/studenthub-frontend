@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   eventLoopTone,
+  fileSize,
   memory,
   millis,
   percent,
@@ -99,5 +100,15 @@ describe('labels', () => {
     expect(reasonLabel('NO_SHOW')).toBe('No show')
     expect(targetLabel('MENTORING')).toBe('Mentoring')
     expect(reasonLabel('')).toBe('—')
+  })
+})
+
+describe('fileSize', () => {
+  it('keeps small files legible instead of rounding them to zero', () => {
+    expect(fileSize(812)).toBe('812 B')
+    expect(fileSize(240 * 1024)).toBe('240 KB')
+    expect(fileSize(3.4 * 1024 * 1024)).toBe('3.4 MB')
+    expect(fileSize(25 * 1024 * 1024)).toBe('25 MB')
+    expect(fileSize(-1)).toBe('—')
   })
 })

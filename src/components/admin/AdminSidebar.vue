@@ -34,6 +34,7 @@ const DESKS = [
   { label: 'System', to: '/admin/system', icon: 'i-lucide-server' },
   { label: 'Users', to: '/admin/users', icon: 'i-lucide-users' },
   { label: 'Discussions', to: '/admin/discussions', icon: 'i-lucide-messages-square' },
+  { label: 'Resources', to: '/admin/resources', icon: 'i-lucide-library' },
   { label: 'Mentors', to: '/admin/mentors', icon: 'i-lucide-heart-handshake' },
   { label: 'Groups', to: '/admin/workspaces', icon: 'i-lucide-users-round' },
   { label: 'Reports', to: '/admin/reports', icon: 'i-lucide-inbox' },

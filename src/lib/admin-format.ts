@@ -109,3 +109,13 @@ export function probeSentence(raw: string | null | undefined): string {
   if (state === 'not-configured') return 'Not configured'
   return 'Not responding'
 }
+
+/** An uploaded file's size: `812 B`, `240 KB`, `3.4 MB`. Small files stay legible. */
+export function fileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—'
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  const kb = bytes / 1024
+  if (kb < 1024) return `${Math.round(kb)} KB`
+  const mb = kb / 1024
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`
+}

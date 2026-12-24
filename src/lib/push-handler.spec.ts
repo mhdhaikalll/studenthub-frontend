@@ -13,16 +13,16 @@ type Handler = (event: Record<string, unknown>) => void
 
 function loadWorker(windows: { url: string }[] = []) {
   const handlers: Record<string, Handler> = {}
-  const clients = windows.map((client) => ({ ...client, focus: vi.fn(async () => undefined), postMessage: vi.fn() }))
+  const clients = windows.map((client) => ({ ...client, focus: vi.fn<() => Promise<void>>(async () => undefined), postMessage: vi.fn<(message: unknown) => void>() }))
   const scope = {
     location: { origin: 'https://hub.example' },
     addEventListener: (type: string, fn: Handler) => {
       handlers[type] = fn
     },
-    registration: { showNotification: vi.fn(async () => undefined) },
+    registration: { showNotification: vi.fn<(title: string, options: unknown) => Promise<void>>(async () => undefined) },
     clients: {
-      matchAll: vi.fn(async () => clients),
-      openWindow: vi.fn(async () => null),
+      matchAll: vi.fn<() => Promise<typeof clients>>(async () => clients),
+      openWindow: vi.fn<(url: string) => Promise<null>>(async () => null),
     },
   }
   new Function('self', source)(scope)
@@ -91,7 +91,7 @@ describe('push-handler.js: push', () => {
 })
 
 describe('push-handler.js: notificationclick', () => {
-  const click = (data: unknown) => ({ notification: { data, close: vi.fn() } })
+  const click = (data: unknown) => ({ notification: { data, close: vi.fn<() => void>() } })
 
   it('routes an open window in place instead of reloading it', async () => {
     const worker = loadWorker([{ url: 'https://hub.example/home' }])

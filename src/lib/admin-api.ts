@@ -195,6 +195,16 @@ export interface AdminUser {
   createdAt: string
 }
 
+export type DeleteMode = 'soft' | 'hard'
+
+export interface DeleteUserResult {
+  id: string
+  mode: DeleteMode
+  deleted: true
+  /** Hard delete only: storage keys that could not be removed. */
+  orphanedFiles?: string[]
+}
+
 export interface AdminDiscussion {
   id: string
   title: string
@@ -213,6 +223,22 @@ export interface AdminComment {
   isHidden: boolean
   createdAt: string
   author: { id: string; fullName: string; email: string }
+}
+
+export interface AdminResource {
+  id: string
+  title: string
+  fileName: string
+  fileType: string
+  fileSize: number
+  category: string
+  courseCode: string | null
+  isHidden: boolean
+  createdAt: string
+  uploader: { id: string; fullName: string; email: string }
+  _count: { downloads: number; bookmarks: number }
+  /** Open (PENDING) reports filed against this resource. */
+  pendingReports: number
 }
 
 export type MentoringLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
@@ -270,6 +296,12 @@ export interface AdminReport {
   createdAt: string
   reporter: { fullName: string }
   targetUser: { fullName: string; email: string }
+  /**
+   * Content reports only, for discussions and resources: the reported item as it
+   * is now. `deleted` means it no longer exists. Absent for other targets and
+   * on mentoring reports.
+   */
+  target?: { title: string | null; isHidden: boolean; deleted: boolean } | null
 }
 
 export interface DecideReportPayload {
@@ -277,6 +309,8 @@ export interface DecideReportPayload {
   adminNote?: string
   /** Only valid with ACTIONED; 1–3650 days. */
   suspendDays?: number
+  /** Only with ACTIONED on a discussion or resource: delete it instead of hiding. Irreversible. */
+  deleteContent?: boolean
 }
 
 export interface PageMeta {
@@ -315,6 +349,13 @@ export const adminApi = {
   updateUser: (userId: string, body: { role?: Role; isEmailVerified?: boolean }) =>
     api.patch<AdminUser>(`/admin/users/${encodeURIComponent(userId)}`, body),
   /**
+   * `soft` anonymises and locks the account but keeps its content under a
+   * "Deleted user" placeholder; `hard` removes the row and everything that
+   * cascades from it. The server refuses deleting yourself or an admin.
+   */
+  deleteUser: (userId: string, mode: DeleteMode) =>
+    api.del<DeleteUserResult>(`/admin/users/${encodeURIComponent(userId)}`, undefined, { mode }),
+  /**
    * Account creation has no admin route: the only way to create a user is the
    * public register endpoint, which sets the password itself (no chosen
    * password is sent), starts a verification token and returns `SafeUser` with
@@ -341,6 +382,17 @@ export const adminApi = {
       `/admin/discussions/${encodeURIComponent(discussionId)}/comments/${encodeURIComponent(commentId)}`,
       { isHidden },
     ),
+
+  // ── /admin/resources ──────────────────────────────────────────────────
+  resources: (query: { search?: string; isHidden?: boolean; page?: number; limit?: number }) =>
+    api.get<Paged<AdminResource>>('/admin/resources', {
+      search: cleanText(query.search) || undefined,
+      isHidden: query.isHidden,
+      page: query.page ?? 1,
+      limit: clampLimit(query.limit),
+    }),
+  moderateResource: (resourceId: string, isHidden: boolean) =>
+    api.patch<{ id: string; isHidden: boolean }>(`/admin/resources/${encodeURIComponent(resourceId)}`, { isHidden }),
 
   // ── /admin/mentors (id in body) ───────────────────────────────────────
   mentors: (query: { isActive?: boolean; page?: number; limit?: number }) =>

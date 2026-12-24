@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useAdminCounts } from '@/composables/useAdminCounts'
 import { useItemReveal } from '@/composables/useMotion'
 import { useRoute, useRouter } from 'vue-router'
+import AdminConfirmDialog from '@/components/admin/AdminConfirmDialog.vue'
 import AdminHeader from '@/components/admin/AdminHeader.vue'
 import AdminPager from '@/components/admin/AdminPager.vue'
 import AdminStatusChip from '@/components/admin/AdminStatusChip.vue'
@@ -11,7 +12,14 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import RelativeTime from '@/components/common/RelativeTime.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
-import { adminActionMessage, adminApi, type AdminReport, type PageMeta, type ReportStatus } from '@/lib/admin-api'
+import {
+  adminActionMessage,
+  adminApi,
+  type AdminReport,
+  type DecideReportPayload,
+  type PageMeta,
+  type ReportStatus,
+} from '@/lib/admin-api'
 import { ApiError } from '@/lib/http'
 import { reasonLabel, targetLabel } from '@/lib/admin-format'
 
@@ -21,7 +29,9 @@ import { reasonLabel, targetLabel } from '@/lib/admin-format'
  * account (ACTIONED + suspendDays); mentoring reports cannot. The decision form
  * always shows the exact consequence of the chosen status before confirming,
  * and requires a note for DISMISSED and ACTIONED (convention, not enforced by
- * the API).
+ * the API). Acting on a reported discussion or resource either hides it (the
+ * default, reversible) or deletes it permanently; deletion asks once more in a
+ * confirmation dialog before anything is sent.
  */
 const route = useRoute()
 const router = useRouter()
@@ -122,12 +132,45 @@ watch(
 
 // ── Decision drawer ────────────────────────────────────────────────────────
 const drawer = ref<AdminReport | null>(null)
-const decision = reactive<{ status: 'REVIEWED' | 'DISMISSED' | 'ACTIONED'; note: string; suspend: boolean; days: number }>({
+const decision = reactive<{
+  status: 'REVIEWED' | 'DISMISSED' | 'ACTIONED'
+  note: string
+  suspend: boolean
+  days: number
+  /** What ACTIONED does to a discussion or resource. */
+  contentAction: 'hide' | 'delete'
+}>({
   status: 'REVIEWED',
   note: '',
   suspend: false,
   days: 7,
+  contentAction: 'hide',
 })
+
+/** Delete is offered only for content that still exists, and only on content reports. */
+const canDeleteContent = computed(() => {
+  const report = drawer.value
+  if (!report || tab.value !== 'general') return false
+  if (report.targetType !== 'DISCUSSION' && report.targetType !== 'RESOURCE') return false
+  return !report.target?.deleted
+})
+
+const deleting = computed(
+  () => decision.status === 'ACTIONED' && decision.contentAction === 'delete' && canDeleteContent.value,
+)
+
+const itemNoun = computed(() => (drawer.value?.targetType === 'RESOURCE' ? 'resource' : 'discussion'))
+
+/** The campus page for the reported item, while it exists and is visible. */
+const targetLink = computed(() => {
+  const report = drawer.value
+  if (!report?.target || report.target.deleted || report.target.isHidden) return null
+  if (report.targetType === 'DISCUSSION') return `/discussions/${report.targetId}`
+  if (report.targetType === 'RESOURCE') return `/resources/${report.targetId}`
+  return null
+})
+
+const confirmDeleteOpen = ref(false)
 
 const decisionPending = ref(false)
 const decisionError = ref('')
@@ -138,7 +181,9 @@ function openDrawer(report: AdminReport) {
   decision.note = report.adminNote ?? ''
   decision.suspend = false
   decision.days = 7
+  decision.contentAction = 'hide'
   decisionError.value = ''
+  confirmDeleteOpen.value = false
 }
 
 function closeDrawer() {
@@ -165,12 +210,21 @@ const consequence = computed(() => {
   if (decision.status === 'ACTIONED') {
     if (tab.value === 'mentoring' || report.targetType === 'MENTORING') {
       lines.push("The reported mentor's profile is deactivated: it leaves discovery and takes no new requests. If they are not a mentor, only the account action applies.")
+    } else if (report.target?.deleted) {
+      lines.push(`The ${itemNoun.value} no longer exists, so there is nothing to hide or delete. Only the account action applies.`)
+    } else if (deleting.value && report.targetType === 'DISCUSSION') {
+      lines.push('The discussion is deleted permanently, with all its comments and votes. This cannot be undone.')
+    } else if (deleting.value && report.targetType === 'RESOURCE') {
+      lines.push('The resource and its stored file are deleted permanently, with its bookmarks and download history. This cannot be undone.')
     } else if (report.targetType === 'DISCUSSION') {
       lines.push('The discussion is hidden from every feed. Its history is kept for review.')
     } else if (report.targetType === 'RESOURCE') {
       lines.push('The resource is hidden from the library. Its file stays on record.')
     } else if (report.targetType === 'WORKSPACE') {
       lines.push('The group is locked: members read history but cannot post.')
+    }
+    if (deleting.value) {
+      lines.push(`Any other pending reports on this ${itemNoun.value} are closed as actioned, and their reporters are notified.`)
     }
     if (decision.suspend && tab.value === 'general') {
       lines.push(`The reported account cannot sign in for ${decision.days} ${decision.days === 1 ? 'day' : 'days'}. An admin account cannot be suspended.`)
@@ -186,9 +240,9 @@ const canSubmit = computed(() => {
   return true
 })
 
-async function submitDecision() {
-  const report = drawer.value
-  if (!report || decisionPending.value) return
+/** Save, or for a permanent delete, ask once more before anything is sent. */
+function requestSubmit() {
+  if (!drawer.value || decisionPending.value) return
   if (noteTooShort.value) {
     decisionError.value = 'A note is required when dismissing or acting on a report.'
     return
@@ -197,6 +251,32 @@ async function submitDecision() {
     decisionError.value = 'The note must be 1000 characters or fewer.'
     return
   }
+  decisionError.value = ''
+  if (deleting.value) {
+    confirmDeleteOpen.value = true
+    return
+  }
+  void submitDecision()
+}
+
+const deleteDialog = computed(() => {
+  const report = drawer.value
+  const title = report?.target?.title
+  return {
+    title: `Delete this ${itemNoun.value} permanently?`,
+    body: title
+      ? `“${title}” by ${report?.targetUser.fullName} will be removed for everyone.`
+      : `This ${itemNoun.value} by ${report?.targetUser.fullName} will be removed for everyone.`,
+    consequence:
+      itemNoun.value === 'resource'
+        ? 'The record and the stored file are deleted, with its bookmarks and download history. This cannot be undone. Hiding keeps it as evidence instead.'
+        : 'The thread is deleted with all its comments and votes. This cannot be undone. Hiding keeps it as evidence instead.',
+  }
+})
+
+async function submitDecision() {
+  const report = drawer.value
+  if (!report || decisionPending.value) return
   decisionPending.value = true
   decisionError.value = ''
   try {
@@ -204,13 +284,15 @@ async function submitDecision() {
     if (tab.value === 'mentoring') {
       await adminApi.decideMentoringReport(report.id, { status: decision.status, adminNote: note || undefined })
     } else {
-      const payload: { status: typeof decision.status; adminNote?: string; suspendDays?: number } = {
+      const payload: DecideReportPayload = {
         status: decision.status,
         adminNote: note || undefined,
       }
       if (decision.status === 'ACTIONED' && decision.suspend) payload.suspendDays = decision.days
+      if (deleting.value) payload.deleteContent = true
       await adminApi.decideReport(report.id, payload)
     }
+    confirmDeleteOpen.value = false
     closeDrawer()
     await load()
     await loadPendingTotal()
@@ -222,7 +304,8 @@ async function submitDecision() {
 }
 
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape' && drawer.value && !decisionPending.value) closeDrawer()
+  // The confirmation dialog handles its own Escape; only close the drawer when it is not open.
+  if (event.key === 'Escape' && drawer.value && !decisionPending.value && !confirmDeleteOpen.value) closeDrawer()
 }
 onMounted(() => {
   void load()
@@ -256,7 +339,7 @@ const statusLabel: Record<ReportStatus, string> = {
 const statusRadio = [
   { value: 'REVIEWED', label: 'Mark reviewed', hint: 'Looked at, no action' },
   { value: 'DISMISSED', label: 'Dismiss', hint: 'No action needed' },
-  { value: 'ACTIONED', label: 'Take action', hint: 'Apply the content action' },
+  { value: 'ACTIONED', label: 'Take action', hint: 'Hide or delete the content, lock the group, or deactivate the mentor' },
 ] as const
 
 const notePlaceholder = computed(() =>
@@ -480,9 +563,27 @@ const notePlaceholder = computed(() =>
                 <p class="truncate text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-10)]">{{ drawer.targetUser.email }}</p>
               </div>
               <div class="min-w-0">
-                <p class="text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-10)]">Reported item</p>
-                <p class="truncate text-[var(--ink-12)]">{{ targetLabel(drawer.targetType) }}</p>
-                <p class="tnum truncate text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-10)]">{{ drawer.targetId }}</p>
+                <p class="text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-10)]">Reported {{ targetLabel(drawer.targetType).toLowerCase() }}</p>
+                <template v-if="drawer.target">
+                  <p v-if="drawer.target.deleted" class="text-[var(--ink-10)] italic">Already deleted</p>
+                  <p v-else class="line-clamp-2 break-words text-[var(--ink-12)]">{{ drawer.target.title }}</p>
+                  <div class="mt-1 flex flex-wrap items-center gap-2">
+                    <AdminStatusChip v-if="drawer.target.isHidden" tone="neutral" label="Hidden" icon="i-lucide-eye-off" />
+                    <RouterLink
+                      v-if="targetLink"
+                      :to="targetLink"
+                      target="_blank"
+                      class="inline-flex items-center gap-1 text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--accent-ink)] underline decoration-transparent underline-offset-[3px] transition-colors hover:decoration-[var(--accent-ink)]"
+                    >
+                      Open to check
+                      <UIcon name="i-lucide-external-link" class="size-3" />
+                    </RouterLink>
+                  </div>
+                </template>
+                <template v-else>
+                  <p class="truncate text-[var(--ink-12)]">{{ targetLabel(drawer.targetType) }}</p>
+                  <p class="tnum truncate text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-10)]">{{ drawer.targetId }}</p>
+                </template>
               </div>
             </section>
 
@@ -523,6 +624,34 @@ const notePlaceholder = computed(() =>
                   </span>
                 </label>
               </div>
+
+              <fieldset v-if="decision.status === 'ACTIONED' && canDeleteContent" class="mt-3">
+                <legend class="text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-11)]">
+                  What to do with the {{ itemNoun }}
+                </legend>
+                <div class="mt-1.5 grid grid-cols-2 gap-2">
+                  <label
+                    class="flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-control)] border px-3 py-2.5 transition-colors"
+                    :class="decision.contentAction === 'hide' ? 'border-[var(--primary-bg)] bg-[var(--ink-2)]' : 'border-[color:var(--line)] hover:border-[var(--ink-8)]'"
+                  >
+                    <input v-model="decision.contentAction" type="radio" name="content-action" value="hide" class="mt-0.5 size-4 shrink-0 accent-[var(--accent-ink)]" />
+                    <span class="min-w-0">
+                      <span class="block text-[length:var(--text-body)] leading-[var(--leading-body)] text-[var(--ink-12)]">Hide</span>
+                      <span class="block text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-10)]">Reversible, kept as evidence</span>
+                    </span>
+                  </label>
+                  <label
+                    class="flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-control)] border px-3 py-2.5 transition-colors"
+                    :class="decision.contentAction === 'delete' ? 'border-[var(--signal)] bg-[var(--signal-wash)]' : 'border-[color:var(--line)] hover:border-[var(--ink-8)]'"
+                  >
+                    <input v-model="decision.contentAction" type="radio" name="content-action" value="delete" class="mt-0.5 size-4 shrink-0 accent-[var(--signal)]" />
+                    <span class="min-w-0">
+                      <span class="block text-[length:var(--text-body)] leading-[var(--leading-body)] text-[var(--ink-12)]">Delete permanently</span>
+                      <span class="block text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-[var(--ink-10)]">Cannot be undone</span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
 
               <div class="mt-3 rounded-[var(--radius-control)] bg-[var(--ink-3)] px-3.5 py-3">
                 <ul class="space-y-1.5">
@@ -602,10 +731,21 @@ const notePlaceholder = computed(() =>
                 Cancel
               </button>
               <button
+                v-if="deleting"
+                type="button"
+                class="inline-flex h-[var(--control-h)] items-center gap-2 rounded-[var(--radius-control)] bg-[var(--signal)] px-3.5 text-[length:var(--text-body)] text-white transition-[opacity,scale] duration-[var(--dur-hover)] ease-[var(--ease-out)] hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
+                :disabled="decisionPending || !canSubmit"
+                @click="requestSubmit"
+              >
+                <UIcon name="i-lucide-trash-2" class="size-4" />
+                Delete {{ itemNoun }}…
+              </button>
+              <button
+                v-else
                 type="button"
                 class="inline-flex h-[var(--control-h)] items-center gap-2 rounded-[var(--radius-control)] bg-[var(--primary-bg)] px-3.5 text-[length:var(--text-body)] text-[var(--primary-fg)] shadow-[var(--shadow-primary)] transition-[transform,scale,background-color] duration-[var(--dur-hover)] ease-[var(--ease-out)] hover:bg-[var(--primary-hover)] active:scale-[0.97] disabled:opacity-60"
                 :disabled="decisionPending || !canSubmit"
-                @click="submitDecision"
+                @click="requestSubmit"
               >
                 <UIcon v-if="decisionPending" name="i-lucide-loader-circle" class="size-4 animate-spin" />
                 {{ decisionPending ? 'Saving…' : 'Save decision' }}
@@ -615,6 +755,18 @@ const notePlaceholder = computed(() =>
         </aside>
       </div>
     </Teleport>
+
+    <AdminConfirmDialog
+      v-model:open="confirmDeleteOpen"
+      :title="deleteDialog.title"
+      :body="deleteDialog.body"
+      :consequence="deleteDialog.consequence"
+      :confirm-label="`Delete ${itemNoun}`"
+      tone="danger"
+      :pending="decisionPending"
+      :error="decisionError"
+      @confirm="submitDecision"
+    />
   </div>
 </template>
 

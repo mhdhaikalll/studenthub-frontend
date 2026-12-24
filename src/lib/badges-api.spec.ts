@@ -71,18 +71,20 @@ describe('badge rules', () => {
       USEFUL_QUESTION: ['+5', 'other students'],
       SHARED_RESOURCE: ['five other students'],
     }
-    for (const [code, fragments] of Object.entries(expected)) {
-      for (const fragment of fragments) {
-        expect(BADGE_RULES[code]?.requirement, code).toContain(fragment)
-      }
-    }
+    const missing = Object.entries(expected).flatMap(([code, fragments]) =>
+      fragments
+        .filter((fragment) => !BADGE_RULES[code]?.requirement.includes(fragment))
+        .map((fragment) => `${code}: ${fragment}`),
+    )
+    expect(missing).toEqual([])
   })
 
   it('points only at routes the product has', () => {
     const known = new Set(['/mentoring/requests', '/mentors', '/discussions/new', '/resources/upload'])
-    for (const rule of Object.values(BADGE_RULES)) {
-      if (rule.next) expect(known.has(rule.next.to), rule.next.to).toBe(true)
-    }
+    const unknown = Object.values(BADGE_RULES)
+      .flatMap((rule) => (rule.next ? [rule.next.to] : []))
+      .filter((to) => !known.has(to))
+    expect(unknown).toEqual([])
   })
 })
 

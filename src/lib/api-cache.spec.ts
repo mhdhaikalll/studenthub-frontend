@@ -7,7 +7,7 @@ describe('clearApiCache', () => {
   })
 
   it('deletes the API runtime cache', async () => {
-    const remove = vi.fn().mockResolvedValue(true)
+    const remove = vi.fn<CacheStorage['delete']>().mockResolvedValue(true)
     vi.stubGlobal('caches', { delete: remove })
 
     await clearApiCache()
@@ -21,7 +21,7 @@ describe('clearApiCache', () => {
   })
 
   it('swallows storage errors', async () => {
-    vi.stubGlobal('caches', { delete: vi.fn().mockRejectedValue(new Error('blocked')) })
+    vi.stubGlobal('caches', { delete: vi.fn<CacheStorage['delete']>().mockRejectedValue(new Error('blocked')) })
     await expect(clearApiCache()).resolves.toBeUndefined()
   })
 })

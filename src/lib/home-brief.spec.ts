@@ -109,7 +109,7 @@ describe('briefHeadline', () => {
 
   it('says so honestly when nothing is waiting', () => {
     expect(briefHeadline({ openTasks: 0, overdueTasks: 0, nextTask: null, pendingIncoming: 0 })).toBe(
-      'Nothing is due, and nothing is waiting on you.',
+      'Nothing is due and nothing is waiting on you.',
     )
   })
 

@@ -8,7 +8,7 @@ interface FakeSubscription {
   endpoint: string
   options: { applicationServerKey: ArrayBuffer | null }
   toJSON: () => PushSubscriptionJSON
-  unsubscribe: ReturnType<typeof vi.fn>
+  unsubscribe: ReturnType<typeof vi.fn<() => Promise<boolean>>>
 }
 
 const calls: string[] = []
@@ -20,7 +20,7 @@ function installBrowser(options: { existing?: string; permission?: NotificationP
       endpoint,
       options: { applicationServerKey: null },
       toJSON: () => ({ endpoint, keys: { p256dh: 'p'.repeat(20), auth: 'a'.repeat(10) } }),
-      unsubscribe: vi.fn(async () => {
+      unsubscribe: vi.fn<() => Promise<boolean>>(async () => {
         calls.push(`unsubscribe ${endpoint}`)
         current = null
         return true
@@ -31,13 +31,13 @@ function installBrowser(options: { existing?: string; permission?: NotificationP
   if (options.existing) current = make(options.existing)
 
   const pushManager = {
-    getSubscription: vi.fn(async () => current),
-    subscribe: vi.fn(async () => {
+    getSubscription: vi.fn<() => Promise<FakeSubscription | null>>(async () => current),
+    subscribe: vi.fn<(options?: PushSubscriptionOptionsInit) => Promise<FakeSubscription>>(async () => {
       current = make('https://push.example/new')
       return current
     }),
   }
-  const registration = { pushManager, showNotification: vi.fn() }
+  const registration = { pushManager, showNotification: vi.fn<ServiceWorkerRegistration['showNotification']>() }
   const listeners = new Set<(event: MessageEvent) => void>()
 
   Object.defineProperty(navigator, 'serviceWorker', {
@@ -46,12 +46,12 @@ function installBrowser(options: { existing?: string; permission?: NotificationP
       ready: Promise.resolve(registration),
       addEventListener: (_: string, fn: (event: MessageEvent) => void) => listeners.add(fn),
       removeEventListener: (_: string, fn: (event: MessageEvent) => void) => listeners.delete(fn),
-      startMessages: vi.fn(),
+      startMessages: vi.fn<() => void>(),
     },
   })
   Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true })
   vi.stubGlobal('PushManager', function PushManager() {})
-  vi.stubGlobal('Notification', { permission: options.permission ?? 'granted', requestPermission: vi.fn() })
+  vi.stubGlobal('Notification', { permission: options.permission ?? 'granted', requestPermission: vi.fn<() => Promise<NotificationPermission>>() })
   vi.stubEnv('VITE_VAPID_PUBLIC_KEY', KEY)
 
   return {
@@ -62,7 +62,7 @@ function installBrowser(options: { existing?: string; permission?: NotificationP
   }
 }
 
-const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url: string, init?: RequestInit) => {
   const auth = (init?.headers as Record<string, string> | undefined)?.Authorization ?? 'none'
   calls.push(`${init?.method} ${new URL(url).pathname} ${init?.body ?? ''} auth=${auth}`)
   return new Response(null, { status: 204 })
@@ -249,7 +249,7 @@ describe('taps on a notification', () => {
   it('hands the app a clean push:open and ignores other messages', async () => {
     const browser = installBrowser()
     const { listenForPushOpens } = await load()
-    const handler = vi.fn()
+    const handler = vi.fn<(open: { url: string; notificationId: string | null }) => void>()
     const stop = listenForPushOpens(handler)
 
     browser.emit({ type: 'something-else' })

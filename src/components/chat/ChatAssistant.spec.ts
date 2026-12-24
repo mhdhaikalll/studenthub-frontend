@@ -48,6 +48,8 @@ beforeEach(() => {
   localStorage.clear()
   document.body.innerHTML = ''
   vi.clearAllMocks()
+  // jsdom has no matchMedia; answer as a desktop-width screen.
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
   setActivePinia(createPinia())
   useAuthStore().token = 'jwt'
 })
