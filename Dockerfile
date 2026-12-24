@@ -28,7 +28,7 @@ RUN bun run build
 # ---- runtime: static files only, non-root nginx on 8080 ----
 # The official image, not nginx-unprivileged: that one is rebuilt too rarely to
 # pass the release scan. These lines are what running as non-root needs.
-FROM nginx:1.30-alpine AS runtime
+FROM nginx:1.31-alpine AS runtime
 RUN sed -i -e 's,^pid .*,pid /tmp/nginx.pid;,' -e '/^user /d' /etc/nginx/nginx.conf \
     && chown -R nginx:nginx /var/cache/nginx
 USER nginx
