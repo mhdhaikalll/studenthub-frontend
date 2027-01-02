@@ -2,7 +2,7 @@
 
 # ---- build: bun installs from bun.lock; Node runs the toolchain (vite, vue-tsc),
 # which targets Node (engines: ^22.18 || >=24.12). ----
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 COPY --from=oven/bun:1.2.18 /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY package.json bun.lock ./
